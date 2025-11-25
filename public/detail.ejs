@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>SmartHome Security Monitoring</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="https://www.w3schools.com/w3css/4/w3.css" />
+    <link
+      rel="stylesheet"
+      href="https://www.w3schools.com/lib/w3-theme-blue-grey.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.3.0/css/font-awesome.min.css"
+    />
+    <script src="/socket.io/socket.io.js"></script>
+  </head>
+  <body>
+    <!-- Header -->
+    <header class="w3-container w3-theme w3-padding" id="myHeader">
+      <i
+        onclick="w3_open()"
+        class="fa fa-bars w3-xlarge w3-button w3-theme"
+      ></i>
+      <div class="w3-center">
+        <h4>REAL-TIME MONITORING</h4>
+        <h1 class="w3-xxxlarge w3-animate-bottom">SMART HOME SECURITY</h1>
+        <div class="w3-padding-32">
+          <input
+            id="search"
+            type="text"
+            placeholder="Search time range (e.g. 2025-08-20,2025-08-21)"
+            class="w3-round-xxlarge w3-white w3-text-dark w3-border-0 w3-large w3-padding"
+          />
+          <button
+            type="submit"
+            class="w3-btn w3-black w3-round-large"
+            onclick="searchBut()"
+          >
+            <i class="fa fa-search"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="w3-container">
+      <!-- SENSOR DATA -->
+      <div class="w3-container">
+        <hr />
+        <div class="w3-center">
+          <h2>Sensor Data Record</h2>
+          <p class="w3-large"><span id="selectedOption">Live Data</span></p>
+        </div>
+
+        <div class="w3-responsive w3-card-4">
+          <table class="w3-table w3-striped w3-bordered">
+            <thead>
+              <tr class="w3-teal">
+                <th>Time</th>
+                <th>Temperature (°C)</th>
+                <th>Humidity (%)</th>
+                <th>Gas (ppm)</th>
+                <th>Motion</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody">
+              <% data.forEach(item => { %>
+              <tr class="w3-white">
+                <td><%= item.timestamp %></td>
+                <td><%= item.temperature %></td>
+                <td><%= item.humidity %></td>
+                <td><%= item.gas_level %></td>
+                <td><%= item.motion_detected ? "Yes" : "No" %></td>
+              </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ALERTS SECTION -->
+      <div class="w3-container w3-margin-top">
+        <hr />
+        <div class="w3-center">
+          <h2>Security Alerts</h2>
+        </div>
+
+        <div class="w3-responsive w3-card-4">
+          <table class="w3-table w3-striped w3-bordered">
+            <thead>
+              <tr class="w3-red">
+                <th>Time</th>
+                <th>Alert Type</th>
+                <th>Message</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="alertTableBody">
+              <% if (alerts && alerts.length > 0) { %> <% alerts.forEach(alert
+              => { %>
+              <tr class="w3-white">
+                <td><%= alert.timestamp %></td>
+                <td>
+                  <%= alert.motion_detected ? "Motion Detected" : "No Motion" %>
+                </td>
+                <td><%= alert.message %></td>
+              </tr>
+              <% }) %> <% } else { %>
+              <tr>
+                <td colspan="3">No alerts available</td>
+              </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="w3-container w3-theme-teal w3-padding-16 w3-center">
+      <h3>SmartHome Security System</h3>
+      <p>Powered by IoT & Node.js with Socket.io</p>
+    </footer>
+
+    <!-- Scripts -->
+    <script>
+      const socket = io();
+
+      // listen sensor updates
+      socket.on("sensorData", (db) => {
+        console.log("Sensor update:", db);
+        updateSensorTable(db);
+      });
+
+      // listen alerts updates
+      socket.on("alertData", (alerts) => {
+        console.log("Alerts update:", alerts);
+        updateAlertTable(alerts);
+      });
+
+      function searchBut() {
+        const searchInput = document.getElementById("search").value.trim();
+        const searchTimes = searchInput.split(",");
+
+        if (!searchTimes[0]) {
+          alert("Input field is empty");
+          return;
+        }
+
+        if (searchTimes.length === 2 && searchTimes[0] && searchTimes[1]) {
+          const times = {
+            timeStart: searchTimes[0].trim(),
+            timeEnd: searchTimes[1].trim(),
+          };
+          socket.emit("searchTimeRange", times);
+          console.log(`Searching range: ${times.timeStart} - ${times.timeEnd}`);
+        } else {
+          alert('Format salah! Gunakan: "YYYY-MM-DD,YYYY-MM-DD"');
+        }
+      }
+
+      function updateSensorTable(content) {
+        const tbody = document.getElementById("tableBody");
+        const newTbody = document.createElement("tbody");
+        newTbody.id = "tableBody";
+
+        content.forEach((element) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+        <td>${element.timestamp}</td>
+        <td>${element.temperature}</td>
+        <td>${element.humidity}</td>
+        <td>${element.gas_level}</td>
+        <td>${element.motion_detected ? "Yes" : "No"}</td>
+      `;
+          tr.className = "w3-white";
+          newTbody.appendChild(tr);
+        });
+
+        tbody.parentNode.replaceChild(newTbody, tbody);
+      }
+
+      function updateAlertTable(alerts) {
+        const tbody = document.getElementById("alertTableBody");
+        const newTbody = document.createElement("tbody");
+        newTbody.id = "alertTableBody";
+
+        alerts.forEach((alert) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+        <td>${alert.timestamp}</td>
+        <td>${alert.type}</td>
+        <td>${alert.message}</td>
+        <td>${alert.status}</td>
+      `;
+          tr.className = "w3-white";
+          newTbody.appendChild(tr);
+        });
+
+        tbody.parentNode.replaceChild(newTbody, tbody);
+      }
+    </script>
+  </body>
+</html>
